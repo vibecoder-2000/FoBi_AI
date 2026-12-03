@@ -1,0 +1,9 @@
+{
+  // Cloudflare: Dateien aus dem Hauptordner ausliefern, bei unbekannten Adressen 404.html zeigen
+  "name": "fobi-ai",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "404-page"
+  }
+}
