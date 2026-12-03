@@ -1,0 +1,226 @@
+/* Grundwerte */
+:root {
+  --akzent: #2f6f8f;
+  --akzent-hell: #e6f0f5;
+  --text: #22303a;
+  --hintergrund: #fafaf7;
+  --karte: #ffffff;
+  --rand: #d9e2e7;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--hintergrund);
+}
+
+/* Kopf und Navigation */
+header {
+  background: var(--akzent);
+  color: #fff;
+}
+
+.kopf {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.seitentitel {
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: #fff;
+  text-decoration: none;
+}
+
+nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+nav a {
+  display: block;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  color: #fff;
+  text-decoration: none;
+}
+
+nav a:hover,
+nav a:focus-visible {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+nav a[aria-current="page"] {
+  background: #fff;
+  color: var(--akzent);
+  font-weight: 600;
+}
+
+/* Inhalt */
+main {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+h1 {
+  font-size: 1.8rem;
+  line-height: 1.25;
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+  margin: 2rem 0 0.75rem;
+}
+
+.karten {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.karte {
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-radius: 1rem;
+  padding: 0 1.1rem 1rem;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(34, 48, 58, 0.08);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.karte {
+  display: flex;
+  flex-direction: column;
+}
+
+.karte h3,
+.karte h4 {
+  margin: 0 0 0.3rem;
+  font-size: 1.1rem;
+}
+
+.karte p { margin: 0; }
+
+.karte .klasse {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--akzent);
+}
+
+main h3 { margin: 1.5rem 0 0; font-size: 1.1rem; }
+
+main .karte h4 { font-size: 1.1rem; }
+
+.hinweis {
+  background: var(--akzent-hell);
+  border-radius: 0.6rem;
+  padding: 1.25rem;
+}
+
+/* Kachel: farbiger Kopf, Klasse als Etikett */
+.karten { --farbe: var(--akzent); --ton: var(--akzent-hell); }
+.karten.bg { --farbe: #8a4f7d; --ton: #f5e9f2; }
+.karten.hbfi { --farbe: #2f6f8f; --ton: #e6f0f5; }
+.karten.bs { --farbe: #2e7d5b; --ton: #e5f3ec; }
+.karten.beratung { --farbe: #a35a1f; --ton: #fbeee2; }
+
+.karte:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 22px rgba(34, 48, 58, 0.14);
+}
+
+main .karte h4 {
+  margin: 0 -1.1rem 0.8rem;
+  padding: 0.7rem 1.1rem;
+  background: var(--ton);
+  color: var(--farbe);
+  font-size: 1.2rem;
+}
+
+main .karte .klasse {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0;
+  color: var(--farbe);
+}
+
+.karte .klasse::before { content: ""; display: block; height: 0.7rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .karte { transition: none; }
+}
+
+/* Platzhalter für noch fehlende Angaben */
+.platzhalter {
+  background: #fff3c4;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+}
+
+footer {
+  text-align: center;
+  font-size: 0.9rem;
+  color: #5b6b75;
+  padding: 1.5rem 1rem 2rem;
+  border-top: 1px solid var(--rand);
+}
+
+/* Startseite: eine Spalte je Bereich */
+.breit .kopf,
+.breit main { max-width: 76rem; }
+
+.spalten {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.spalten h3 {
+  margin: 0;
+  min-height: 3.2em;
+  display: flex;
+  align-items: flex-end;
+  line-height: 1.3;
+  hyphens: auto;
+}
+
+.spalten .karten { grid-template-columns: minmax(0, 1fr); margin: 0.75rem 0 0; }
+
+@media (max-width: 60rem) {
+  .spalten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 36rem) {
+  .spalten { grid-template-columns: minmax(0, 1fr); }
+  .spalten h3 { min-height: 0; }
+}
+
+/* Handy */
+@media (max-width: 30rem) {
+  body { font-size: 1rem; }
+  h1 { font-size: 1.5rem; }
+  .kopf { justify-content: center; text-align: center; }
+  nav ul { justify-content: center; }
+}
