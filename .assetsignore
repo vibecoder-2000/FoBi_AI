@@ -3,3 +3,7 @@
 .assetsignore
 wrangler.jsonc
 node_modules
+.gitignore
+CLAUDE.md
+STAND.md
+IDEEN.md
