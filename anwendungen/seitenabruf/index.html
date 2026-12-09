@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seitenabruf – vom Server in den Browser</title>
+<style>
+  :root { --navy:#1F3864; --ok:#2E7D32; --err:#C62828; --grau:#7F7F7F; --hell:#EEF1F7; --orange:#C55A11; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,"Segoe UI",Carlito,Arial,sans-serif; color:#1D2327; background:#F6F7FA; }
+  header { background:var(--navy); color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:1.35rem; }
+  header p { margin:4px 0 0; font-size:.92rem; opacity:.85; }
+  main { max-width:1150px; margin:0 auto; padding:16px; }
+  .leiste { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .leiste .label { font-weight:600; margin-right:4px; }
+  button { font:inherit; border:1px solid #BFBFBF; background:#fff; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:var(--navy); }
+  button.aktiv { background:var(--navy); color:#fff; border-color:var(--navy); }
+  button.steuer { background:var(--hell); font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  .zaehler { color:var(--grau); font-size:.9rem; margin-left:6px; }
+  .raster { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:16px; }
+  @media (max-width:850px) { .raster { grid-template-columns:1fr; } }
+  .karte { background:#fff; border:1px solid #DDE1EA; border-radius:8px; padding:12px; }
+  .karte h2 { font-size:.78rem; letter-spacing:.07em; text-transform:uppercase; color:var(--navy); margin:0 0 8px; }
+  svg { width:100%; height:auto; display:block; }
+  .erkl { background:var(--hell); border-left:6px solid var(--navy); padding:10px 14px; margin:12px 0; min-height:3.4em; border-radius:0 6px 6px 0; }
+  .erkl.ok { border-left-color:var(--ok); }
+  .erkl.fehler { border-left-color:var(--err); }
+
+  /* Browserfenster */
+  .fenster { border:1px solid #BFBFBF; border-radius:8px; overflow:hidden; background:#fff; }
+  .fenster .bar { background:#E9ECF2; padding:6px 8px; display:flex; gap:6px; align-items:center; }
+  .punkt { width:10px; height:10px; border-radius:50%; background:#C5C9D3; }
+  .adresse { flex:1; background:#fff; border:1px solid #CCD2DD; border-radius:12px; padding:3px 10px; font-size:.85rem;
+             white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .inhalt { height:310px; overflow:hidden; padding:10px 12px; font-family:"Times New Roman",Times,serif; font-size:15px;
+            transition:background-color .5s; background:#fff; }
+  .inhalt h1 { font-size:26px; margin:4px 0 6px; }
+  .inhalt h2 { font-size:19px; margin:10px 0 4px; }
+  .inhalt p { margin:4px 0; }
+  .inhalt ul { margin:4px 0; }
+  .inhalt a { color:#0000EE; text-decoration:underline; }
+  .laden { font-family:system-ui,Arial,sans-serif; color:var(--grau); }
+  .qc-bild { width:150px; height:105px; margin-top:6px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+             font-size:58px; background:linear-gradient(135deg,#F3D9A4,#C98B4F); }
+  .qc-alt { display:inline-block; margin-top:6px; border:1px dashed #999; padding:4px 8px; font-size:13px; color:#444; }
+  /* nach dem Laden der CSS-Datei */
+  .inhalt.gestylt { background:#F5F0E1; font-family:Arial,sans-serif; color:#3A2D1F; padding:0; }
+  .gestylt .qc-kopf { background:#8C4A2F; color:#fff; text-align:center; padding:10px; }
+  .gestylt h1 { color:orange; margin:0; font-size:22px; }
+  .gestylt .qc-nav { list-style:none; padding:0; margin:6px 0 0; }
+  .gestylt .qc-nav li { display:inline; margin:0 8px; }
+  .gestylt .qc-nav a { color:#fff; text-decoration:none; font-weight:bold; font-size:14px; }
+  .gestylt .qc-abschnitt { background:#fff; margin:10px; padding:10px; border-radius:8px; }
+  .gestylt h2 { color:#8C4A2F; font-size:17px; margin:0 0 4px; }
+  /* Fehlerseiten des Browsers */
+  .bfehler { font-family:system-ui,Arial,sans-serif; padding:30px 10px; }
+  .bfehler h1 { font-size:20px; color:#333; }
+  .bfehler p { color:#555; font-size:14px; }
+
+  table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  th, td { border-bottom:1px solid #E3E6ED; padding:5px 8px; text-align:left; }
+  th { color:var(--grau); font-weight:600; }
+  td.s200 { color:var(--ok); font-weight:700; }
+  td.s404, td.sfehl { color:var(--err); font-weight:700; }
+  .leer td { color:var(--grau); font-style:italic; }
+  .fragen { background:#FDF3E7; border:1px solid var(--orange); border-radius:6px; padding:10px 14px; margin-top:16px; }
+  .fragen h2 { color:var(--orange); font-size:.78rem; letter-spacing:.07em; text-transform:uppercase; margin:0 0 6px; }
+  .fragen ol { margin:4px 0 0; padding-left:20px; }
+  footer { max-width:1150px; margin:0 auto; padding:0 16px 20px; font-size:.9rem; }
+  footer a { color:var(--navy); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Seitenabruf – wie kommt die Webseite in den Browser?</h1>
+  <p>Wähle einen Fall und gehe Schritt für Schritt durch – oder lass ihn ablaufen.</p>
+</header>
+
+<main>
+  <div class="leiste" id="faelle"><span class="label">Fall:</span></div>
+  <div class="leiste">
+    <button class="steuer" id="weiter">⏭ Nächster Schritt</button>
+    <button class="steuer" id="abspielen">▶ Abspielen</button>
+    <button class="steuer" id="neu">↺ Von vorn</button>
+    <span class="zaehler" id="zaehler"></span>
+  </div>
+
+  <div class="erkl" id="erkl" aria-live="polite"></div>
+
+  <div class="raster">
+    <div class="karte">
+      <h2>Ablauf</h2>
+      <svg id="ablauf" viewBox="0 0 520 320" role="img" aria-label="Ablaufdiagramm zwischen Browser, DNS-Server und Webserver"></svg>
+    </div>
+    <div class="karte">
+      <h2>Browserfenster</h2>
+      <div class="fenster">
+        <div class="bar"><span class="punkt"></span><span class="punkt"></span><span class="punkt"></span>
+          <span class="adresse" id="adresse"></span></div>
+        <div class="inhalt" id="inhalt"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="karte" style="margin-top:16px">
+    <h2>Anfragen – wie in der Netzwerkanalyse</h2>
+    <table>
+      <thead><tr><th>Nr.</th><th>Methode</th><th>Datei</th><th>Status</th><th>Größe</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+  </div>
+
+  <div class="fragen">
+    <h2>Zum Nachdenken</h2>
+    <ol>
+      <li>In welchen Fällen gibt es keinen Statuscode? Warum?</li>
+      <li>Der DNS-Server taucht in der Liste der Anfragen nicht auf. Woran könnte das liegen?</li>
+      <li>Was ist für die Besucher:innen schlimmer: ein fehlendes Bild oder eine fehlende HTML-Datei? Begründe.</li>
+    </ol>
+  </div>
+</main>
+
+<footer><a href="../../anwendungen.html">← zurück zu den Anwendungen</a></footer>
+
+<script>
+"use strict";
+const X = { B: 70, D: 260, W: 450 };
+const FARBE = { anfrage: "#1F3864", ok: "#2E7D32", fehler: "#C62828", verloren: "#7F7F7F" };
+const NS = "http://www.w3.org/2000/svg";
+
+// Bausteine für die Fälle
+const DNS_OK = [
+  { von: "B", nach: "D", typ: "anfrage", text: "Wo ist quantum-cat-bakery.de?",
+    erkl: "Der Browser kennt nur den Namen der Seite. Er fragt einen DNS-Server nach der IP-Adresse des Webservers." },
+  { von: "D", nach: "B", typ: "ok", text: "IP: 203.0.113.42",
+    erkl: "Der DNS-Server antwortet mit der IP-Adresse. Jetzt weiß der Browser, wohin er seine Anfrage schicken muss." }
+];
+const HTML_OK = [
+  { von: "B", nach: "W", typ: "anfrage", text: "GET /index.html", seite: { basis: "laden" },
+    erkl: "Der Browser schickt eine HTTP-Anfrage (Request) an den Webserver: „Gib mir die Startseite.“" },
+  { von: "W", nach: "B", typ: "ok", text: "200 OK · HTML (2,8 kB)", seite: { basis: "roh" },
+    log: ["GET", "index.html", "200", "2,8 kB"],
+    erkl: "Der Server findet die Datei und schickt sie mit dem Statuscode 200 (OK) zurück. Der Browser zeigt schon den Text – noch ohne Gestaltung und ohne Bild." },
+  { von: "B", typ: "intern", text: "liest HTML → braucht CSS + Bild",
+    erkl: "In der HTML-Datei steht, welche Dateien die Seite noch braucht. Erst jetzt kann der Browser sie anfordern." }
+];
+const CSS_OK = [
+  { von: "B", nach: "W", typ: "anfrage", text: "GET /style.css",
+    erkl: "Der Browser fordert die CSS-Datei an. Darin steht, wie die Seite aussehen soll." },
+  { von: "W", nach: "B", typ: "ok", text: "200 OK · CSS (1,3 kB)", seite: { css: true },
+    log: ["GET", "style.css", "200", "1,3 kB"],
+    erkl: "Mit der CSS-Datei kennt der Browser Farben, Schriften und Abstände – die Seite bekommt ihr Aussehen." }
+];
+const BILD_ANFRAGE = { von: "B", nach: "W", typ: "anfrage", text: "GET /katze.png",
+  erkl: "Zuletzt fordert der Browser das Bild an." };
+
+const FAELLE = {
+  ok: {
+    name: "✅ Alles klappt", adresse: "www.quantum-cat-bakery.de",
+    schritte: [...DNS_OK, ...HTML_OK, ...CSS_OK, BILD_ANFRAGE,
+      { von: "W", nach: "B", typ: "ok", text: "200 OK · Bild (4 MB)", seite: { bild: "ok" },
+        log: ["GET", "katze.png", "200", "4 MB"],
+        erkl: "Das Bild ist mit Abstand die größte Datei und kommt deshalb zuletzt an. Jetzt ist die Seite vollständig." },
+      { typ: "ende", ton: "ok", erkl: "Fertig: 3 HTTP-Anfragen, 3 Antworten mit 200 OK. Der Browser hat die Seite aus drei Dateien zusammengesetzt." }]
+  },
+  bild: {
+    name: "⚠️ Bild fehlt", adresse: "www.quantum-cat-bakery.de",
+    schritte: [...DNS_OK, ...HTML_OK, ...CSS_OK, BILD_ANFRAGE,
+      { von: "W", nach: "B", typ: "fehler", text: "404 Not Found", seite: { bild: "alt" },
+        log: ["GET", "katze.png", "404", "0,2 kB"],
+        erkl: "Die Bilddatei gibt es auf dem Server nicht: Statuscode 404 (Not Found). Der Browser zeigt die Seite trotzdem – statt des Bildes steht der Ersatztext aus dem HTML." },
+      { typ: "ende", ton: "fehler", erkl: "Die Seite funktioniert, ist aber unvollständig: 2 × 200 OK, 1 × 404." }]
+  },
+  datei: {
+    name: "❌ Seite gibt es nicht", adresse: "www.quantum-cat-bakery.de/impressum.html",
+    schritte: [...DNS_OK,
+      { von: "B", nach: "W", typ: "anfrage", text: "GET /impressum.html", seite: { basis: "laden" },
+        erkl: "Der Browser fragt beim Webserver nach der Datei impressum.html." },
+      { von: "W", nach: "B", typ: "fehler", text: "404 Not Found · Fehlerseite", seite: { basis: "404" },
+        log: ["GET", "impressum.html", "404", "0,3 kB"],
+        erkl: "Den Server gibt es, die Datei nicht. Er antwortet mit 404 und schickt eine kleine Fehlerseite mit." },
+      { typ: "ende", ton: "fehler", erkl: "Eine Anfrage, eine Antwort mit 404. Weitere Dateien fordert der Browser nicht an – in der Fehlerseite stehen keine." }]
+  },
+  dns: {
+    name: "❌ Tippfehler im Namen", adresse: "www.quantum-cat-bakkery.de",
+    schritte: [
+      { von: "B", nach: "D", typ: "anfrage", text: "Wo ist quantum-cat-bakkery.de?",
+        erkl: "Der Browser fragt den DNS-Server nach der IP-Adresse – diesmal mit einem Tippfehler im Namen." },
+      { von: "D", nach: "B", typ: "fehler", text: "Name unbekannt", seite: { basis: "dns" },
+        erkl: "Den Namen gibt es nicht. Ohne IP-Adresse kann der Browser keine Anfrage schicken." },
+      { typ: "ende", ton: "fehler", erkl: "Zum Webserver geht gar nichts – deshalb gibt es auch keinen Statuscode und keinen Eintrag in der Liste der Anfragen." }]
+  },
+  timeout: {
+    name: "❌ Server antwortet nicht", adresse: "www.quantum-cat-bakery.de",
+    schritte: [...DNS_OK,
+      { von: "B", nach: "W", typ: "verloren", text: "GET /index.html", seite: { basis: "laden" },
+        log: ["GET", "index.html", "—", "—"],
+        erkl: "Der Browser schickt seine Anfrage los – aber vom Server kommt nichts zurück, z. B. weil er ausgefallen ist." },
+      { von: "B", typ: "intern", text: "wartet … Zeitüberschreitung", seite: { basis: "timeout" },
+        erkl: "Nach einer Weile gibt der Browser auf und meldet eine Zeitüberschreitung." },
+      { typ: "ende", ton: "fehler", erkl: "Die Anfrage steht in der Liste, hat aber keinen Statuscode – es gab ja keine Antwort." }]
+  }
+};
+
+// ---------- Zustand ----------
+let fall = "ok", idx = 0, zeile = 0, timer = null, nr = 0;
+let zustand = {};
+const $ = (id) => document.getElementById(id);
+const svg = $("ablauf");
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// ---------- Ablaufdiagramm ----------
+let lebenslinien = [], schritteGruppe;
+function diagrammNeu() {
+  svg.innerHTML = "";
+  const defs = el("defs", {}, svg);
+  for (const typ of ["anfrage", "ok", "fehler"]) {
+    const m = el("marker", { id: "m-" + typ, viewBox: "0 0 10 10", refX: "9", refY: "5",
+      markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: FARBE[typ] }, m);
+  }
+  lebenslinien = [];
+  const namen = { B: "🖥️ Browser", D: "📖 DNS-Server", W: "🗄️ Webserver" };
+  for (const k of ["B", "D", "W"]) {
+    lebenslinien.push(el("line", { x1: X[k], x2: X[k], y1: 46, y2: 300, stroke: "#BFBFBF", "stroke-dasharray": "4 4" }, svg));
+    el("rect", { x: X[k] - 62, y: 8, width: 124, height: 36, rx: 6, fill: "#EEF1F7", stroke: "#1F3864" }, svg);
+    const t = el("text", { x: X[k], y: 31, "text-anchor": "middle", "font-size": "13", "font-weight": "600", fill: "#1F3864" }, svg);
+    t.textContent = namen[k];
+  }
+  schritteGruppe = el("g", {}, svg);
+  hoeheSetzen(0);
+}
+
+function hoeheSetzen(n) {
+  const h = Math.max(320, 80 + n * 44 + 20);
+  svg.setAttribute("viewBox", "0 0 520 " + h);
+  lebenslinien.forEach((l) => l.setAttribute("y2", h - 8));
+}
+
+function beschriftung(x, y, text, farbe) {
+  const t = el("text", { x: x, y: y, "text-anchor": "middle", "font-size": "12", fill: farbe,
+    stroke: "#fff", "stroke-width": "4", "paint-order": "stroke", "font-weight": "600" }, schritteGruppe);
+  t.textContent = text;
+  return t;
+}
+
+function pfeil(s, y) {
+  const x1 = X[s.von], richtung = X[s.nach] > x1 ? 1 : -1;
+  const ziel = s.typ === "verloren" ? x1 + (X.W - X.B) * 0.62 : X[s.nach] - richtung * 3;
+  const attrs = { x1: x1, y1: y, x2: x1, y2: y, stroke: FARBE[s.typ], "stroke-width": "2.2" };
+  if (s.typ === "verloren") attrs["stroke-dasharray"] = "6 4";
+  else attrs["marker-end"] = "url(#m-" + s.typ + ")";
+  const linie = el("line", attrs, schritteGruppe);
+  beschriftung((x1 + ziel) / 2, y - 7, s.text, FARBE[s.typ]);
+  const start = performance.now(), dauer = 550;
+  function schritt(t) {
+    const p = Math.min(1, (t - start) / dauer);
+    linie.setAttribute("x2", x1 + (ziel - x1) * p);
+    if (p < 1) requestAnimationFrame(schritt);
+    else if (s.typ === "verloren") {
+      const k = el("text", { x: ziel + 10, y: y + 5, "font-size": "16", fill: FARBE.fehler, "font-weight": "700" }, schritteGruppe);
+      k.textContent = "✕";
+    }
+  }
+  requestAnimationFrame(schritt);
+}
+
+function notiz(s, y) {
+  el("rect", { x: X.B + 6, y: y - 14, width: 182, height: 24, rx: 4, fill: "#FDF3E7", stroke: "#C55A11" }, schritteGruppe);
+  const t = el("text", { x: X.B + 14, y: y + 2, "font-size": "11", fill: "#7A3A0B" }, schritteGruppe);
+  t.textContent = s.text;
+}
+
+// ---------- Browserfenster ----------
+function seiteZeigen() {
+  const box = $("inhalt");
+  const z = zustand;
+  box.className = "inhalt" + (z.basis === "roh" && z.css ? " gestylt" : "");
+  if (z.basis === "leer") { box.innerHTML = ""; return; }
+  if (z.basis === "laden") { box.innerHTML = '<p class="laden">⏳ Verbindung wird hergestellt …</p>'; return; }
+  if (z.basis === "404") {
+    box.innerHTML = "<h1>Not Found</h1><p>The requested URL was not found on this server.</p>"; return;
+  }
+  if (z.basis === "dns") {
+    box.innerHTML = '<div class="bfehler"><h1>Hmm. Wir können diese Seite nicht finden.</h1>' +
+      "<p>Keine Verbindung zum Server unter www.quantum-cat-bakkery.de möglich.</p><p>Stimmt die Adresse?</p></div>"; return;
+  }
+  if (z.basis === "timeout") {
+    box.innerHTML = '<div class="bfehler"><h1>Zeitüberschreitung</h1>' +
+      "<p>Der Server unter www.quantum-cat-bakery.de antwortet nicht.</p><p>Versuche es später noch einmal.</p></div>"; return;
+  }
+  let bild = "";
+  if (z.bild === "ok") bild = '<div class="qc-bild" role="img" aria-label="Katze mit Bäckermütze">🐈</div>';
+  if (z.bild === "alt") bild = '<span class="qc-alt">Eine Katze mit einer Bäckermütze</span>';
+  box.innerHTML =
+    '<div class="qc-kopf"><h1>Quantum Cat Bakery</h1><ul class="qc-nav">' +
+    "<li><a>Überblick</a></li><li><a>Angebot</a></li><li><a>Das Team</a></li><li><a>Kontakt</a></li></ul></div>" +
+    '<div class="qc-abschnitt"><h2>Überblick</h2><p>Willkommen in der ersten von Katzen geführten Bäckerei, ' +
+    "die mit Hilfe von Quantencomputing deine perfekte Leckerei auswählt!</p>" + bild + "</div>";
+}
+
+// ---------- Anfragenliste ----------
+function logLeer() {
+  $("log").innerHTML = '<tr class="leer"><td colspan="5">Noch keine Anfragen</td></tr>';
+}
+function logZeile(l) {
+  if (nr === 0) $("log").innerHTML = "";
+  nr++;
+  const tr = document.createElement("tr");
+  const klasse = l[2] === "200" ? "s200" : l[2] === "404" ? "s404" : "sfehl";
+  [String(nr), l[0], l[1], l[2], l[3]].forEach((w, i) => {
+    const td = document.createElement("td");
+    td.textContent = w;
+    if (i === 3) td.className = klasse;
+    tr.appendChild(td);
+  });
+  $("log").appendChild(tr);
+}
+
+// ---------- Ablaufsteuerung ----------
+function erklaeren(text, ton) {
+  const e = $("erkl");
+  e.textContent = text;
+  e.className = "erkl" + (ton ? " " + ton : "");
+}
+
+function zaehlerZeigen() {
+  const n = FAELLE[fall].schritte.length;
+  $("zaehler").textContent = "Schritt " + idx + " von " + n;
+  $("weiter").disabled = idx >= n;
+}
+
+function neu() {
+  stop();
+  idx = 0; zeile = 0; nr = 0;
+  zustand = { basis: "leer", css: false, bild: "keins" };
+  diagrammNeu();
+  logLeer();
+  seiteZeigen();
+  $("adresse").textContent = FAELLE[fall].adresse;
+  erklaeren("Du hast " + FAELLE[fall].adresse + " in die Adresszeile eingegeben. Klicke auf „Nächster Schritt“ oder „Abspielen“.");
+  zaehlerZeigen();
+}
+
+function weiter() {
+  const liste = FAELLE[fall].schritte;
+  if (idx >= liste.length) { stop(); return; }
+  const s = liste[idx++];
+  if (s.typ !== "ende") {
+    const y = 80 + zeile * 44;
+    zeile++;
+    hoeheSetzen(zeile);
+    if (s.typ === "intern") notiz(s, y); else pfeil(s, y);
+  }
+  if (s.seite) { Object.assign(zustand, s.seite); seiteZeigen(); }
+  if (s.log) logZeile(s.log);
+  const ton = s.typ === "ende" ? s.ton : (s.typ === "ok" ? "ok" : (s.typ === "fehler" ? "fehler" : ""));
+  erklaeren(s.erkl, ton);
+  zaehlerZeigen();
+  if (idx >= liste.length) stop();
+}
+
+function stop() {
+  if (timer) clearInterval(timer);
+  timer = null;
+  $("abspielen").textContent = "▶ Abspielen";
+}
+
+function abspielen() {
+  if (timer) { stop(); return; }
+  if (idx >= FAELLE[fall].schritte.length) neu();
+  weiter();
+  if (idx < FAELLE[fall].schritte.length) {
+    timer = setInterval(weiter, 2200);
+    $("abspielen").textContent = "⏸ Pause";
+  }
+}
+
+function faelleAnlegen() {
+  const leiste = $("faelle");
+  for (const key in FAELLE) {
+    const b = document.createElement("button");
+    b.textContent = FAELLE[key].name;
+    b.dataset.fall = key;
+    b.addEventListener("click", () => {
+      fall = key;
+      leiste.querySelectorAll("button").forEach((x) => x.classList.toggle("aktiv", x.dataset.fall === key));
+      neu();
+    });
+    if (key === fall) b.classList.add("aktiv");
+    leiste.appendChild(b);
+  }
+}
+
+$("weiter").addEventListener("click", () => { stop(); weiter(); });
+$("abspielen").addEventListener("click", abspielen);
+$("neu").addEventListener("click", neu);
+faelleAnlegen();
+neu();
+</script>
+</body>
+</html>
