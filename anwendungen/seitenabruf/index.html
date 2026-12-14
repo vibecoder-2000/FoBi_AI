@@ -159,7 +159,7 @@ const NS = "http://www.w3.org/2000/svg";
 // Bausteine für die Fälle
 const DNS_OK = [
   { von: "B", nach: "D", typ: "anfrage", text: "Wo ist quantum-cat-bakery.de?",
-    erkl: "Der Browser kennt nur den Namen der Seite. Er fragt einen DNS-Server nach der IP-Adresse des Webservers." },
+    erkl: "Der Browser kennt nur die Domain, hier www.quantum-cat-bakery.de. Er fragt einen DNS-Server nach der IP-Adresse des Webservers." },
   { von: "D", nach: "B", typ: "ok", text: "IP: 203.0.113.42",
     erkl: "Der DNS-Server antwortet mit der IP-Adresse. Jetzt weiß der Browser, wohin er seine Anfrage schicken muss." }
 ];
@@ -210,12 +210,12 @@ const FAELLE = {
       { typ: "ende", ton: "fehler", erkl: "Eine Anfrage, eine Antwort mit 404. Diese einfache Fehlerseite braucht keine weiteren Dateien. Ist eine Fehlerseite gestaltet, lädt der Browser dafür auch noch eine CSS-Datei." }]
   },
   dns: {
-    name: "❌ Tippfehler im Namen", adresse: "www.quantum-cat-bakkery.de",
+    name: "❌ Tippfehler in der Domain", adresse: "www.quantum-cat-bakkery.de",
     schritte: [
       { von: "B", nach: "D", typ: "anfrage", text: "Wo ist quantum-cat-bakkery.de?",
-        erkl: "Der Browser fragt den DNS-Server nach der IP-Adresse – diesmal mit einem Tippfehler im Namen." },
-      { von: "D", nach: "B", typ: "fehler", text: "Name unbekannt", seite: { basis: "dns" },
-        erkl: "Den Namen gibt es nicht. Ohne IP-Adresse kann der Browser keine Anfrage schicken." },
+        erkl: "Der Browser fragt den DNS-Server nach der IP-Adresse – diesmal mit einem Tippfehler in der Domain." },
+      { von: "D", nach: "B", typ: "fehler", text: "Domain unbekannt", seite: { basis: "dns" },
+        erkl: "Diese Domain gibt es nicht. Ohne IP-Adresse kann der Browser keine Anfrage schicken." },
       { typ: "ende", ton: "fehler", erkl: "Zum Webserver geht gar nichts – deshalb gibt es auch keinen Statuscode und keinen Eintrag in der Liste der Anfragen." }]
   },
   timeout: {
