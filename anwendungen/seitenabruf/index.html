@@ -71,6 +71,27 @@
   .fragen ol { margin:4px 0 0; padding-left:20px; }
   footer { max-width:1150px; margin:0 auto; padding:0 16px 20px; font-size:.9rem; }
   footer a { color:var(--navy); }
+
+  /* Kompakte Ansicht für die Einbettung in ein Lernpaket (Aufruf mit ?paket) */
+  .kompakt { --navy:#2C6B86; --hell:#E3EFF5; --orange:#B04A08; }
+  .kompakt body { background:#fff; }
+  .kompakt header, .kompakt .fragen, .kompakt footer { display:none; }
+  .kompakt main { padding:10px; }
+  .kompakt .leiste { gap:6px; margin-bottom:8px; }
+  .kompakt .leiste button { padding:4px 7px; font-size:.84rem; }
+  .kompakt .leiste .label { font-size:.9rem; margin-right:0; }
+  .kompakt .erkl { margin:8px 0; padding:8px 12px; min-height:4.1em; font-size:.95rem; }
+  .kompakt .karte { padding:8px 10px; margin:0 !important; }
+  .kompakt .karte h2 { margin-bottom:4px; }
+  .kompakt #ablauf { max-width:540px; margin:0 auto; }
+  .kompakt .raster { display:contents; }
+  .kompakt main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+  .kompakt .leiste, .kompakt .erkl, .kompakt .raster .karte:first-child { grid-column:1 / -1; margin:0 !important; }
+  .kompakt .inhalt { height:236px; font-size:13px; }
+  .kompakt .qc-abschnitt { margin:6px; padding:8px; }
+  .kompakt .qc-bild { width:96px; height:62px; font-size:38px; }
+  .kompakt .bfehler { padding:10px 4px; }
+  @media (max-width:560px) { .kompakt main { grid-template-columns:minmax(0,1fr); } }
 </style>
 </head>
 <body>
@@ -127,8 +148,12 @@
 
 <script>
 "use strict";
+const KOMPAKT = location.search.includes("paket");          // Einbettung im Lernpaket
+if (KOMPAKT) document.documentElement.classList.add("kompakt");
+const BLAU = KOMPAKT ? "#2C6B86" : "#1F3864", HELL = KOMPAKT ? "#E3EFF5" : "#EEF1F7";
+const ABSTAND = KOMPAKT ? 30 : 44;                          // Höhe je Schritt im Ablaufdiagramm
 const X = { B: 70, D: 260, W: 450 };
-const FARBE = { anfrage: "#1F3864", ok: "#2E7D32", fehler: "#C62828", verloren: "#7F7F7F" };
+const FARBE = { anfrage: BLAU, ok: "#2E7D32", fehler: "#C62828", verloren: "#7F7F7F" };
 const NS = "http://www.w3.org/2000/svg";
 
 // Bausteine für die Fälle
@@ -182,7 +207,7 @@ const FAELLE = {
       { von: "W", nach: "B", typ: "fehler", text: "404 Not Found · Fehlerseite", seite: { basis: "404" },
         log: ["GET", "impressum.html", "404", "0,3 kB"],
         erkl: "Den Server gibt es, die Datei nicht. Er antwortet mit 404 und schickt eine kleine Fehlerseite mit." },
-      { typ: "ende", ton: "fehler", erkl: "Eine Anfrage, eine Antwort mit 404. Weitere Dateien fordert der Browser nicht an – in der Fehlerseite stehen keine." }]
+      { typ: "ende", ton: "fehler", erkl: "Eine Anfrage, eine Antwort mit 404. Diese einfache Fehlerseite braucht keine weiteren Dateien. Ist eine Fehlerseite gestaltet, lädt der Browser dafür auch noch eine CSS-Datei." }]
   },
   dns: {
     name: "❌ Tippfehler im Namen", adresse: "www.quantum-cat-bakkery.de",
@@ -232,8 +257,8 @@ function diagrammNeu() {
   const namen = { B: "🖥️ Browser", D: "📖 DNS-Server", W: "🗄️ Webserver" };
   for (const k of ["B", "D", "W"]) {
     lebenslinien.push(el("line", { x1: X[k], x2: X[k], y1: 46, y2: 300, stroke: "#BFBFBF", "stroke-dasharray": "4 4" }, svg));
-    el("rect", { x: X[k] - 62, y: 8, width: 124, height: 36, rx: 6, fill: "#EEF1F7", stroke: "#1F3864" }, svg);
-    const t = el("text", { x: X[k], y: 31, "text-anchor": "middle", "font-size": "13", "font-weight": "600", fill: "#1F3864" }, svg);
+    el("rect", { x: X[k] - 62, y: 8, width: 124, height: 36, rx: 6, fill: HELL, stroke: BLAU }, svg);
+    const t = el("text", { x: X[k], y: 31, "text-anchor": "middle", "font-size": "13", "font-weight": "600", fill: BLAU }, svg);
     t.textContent = namen[k];
   }
   schritteGruppe = el("g", {}, svg);
@@ -241,7 +266,7 @@ function diagrammNeu() {
 }
 
 function hoeheSetzen(n) {
-  const h = Math.max(320, 80 + n * 44 + 20);
+  const h = KOMPAKT ? 336 : Math.max(320, 80 + n * ABSTAND + 20);   // im Paket feste Höhe, damit nichts springt
   svg.setAttribute("viewBox", "0 0 520 " + h);
   lebenslinien.forEach((l) => l.setAttribute("y2", h - 8));
 }
@@ -356,7 +381,7 @@ function weiter() {
   if (idx >= liste.length) { stop(); return; }
   const s = liste[idx++];
   if (s.typ !== "ende") {
-    const y = 80 + zeile * 44;
+    const y = (KOMPAKT ? 74 : 80) + zeile * ABSTAND;
     zeile++;
     hoeheSetzen(zeile);
     if (s.typ === "intern") notiz(s, y); else pfeil(s, y);
@@ -406,6 +431,11 @@ $("abspielen").addEventListener("click", abspielen);
 $("neu").addEventListener("click", neu);
 faelleAnlegen();
 neu();
+if (KOMPAKT && window.parent !== window) {                  // Höhe an die Paketseite melden
+  const melden = () => window.parent.postMessage({ seitenhoehe: Math.ceil(document.querySelector("main").getBoundingClientRect().height) }, "*");
+  new ResizeObserver(melden).observe(document.querySelector("main"));
+  melden();
+}
 </script>
 </body>
 </html>
